@@ -9,7 +9,9 @@ let read_lines filename =
 
 
 
-let pt01 (input: int list) =
+type order = Asc | Desc ;;
+
+let imp order input =
   let module S = Set.Make(Int) in
   let count n =
     let rec imp acc = function
@@ -21,14 +23,20 @@ let pt01 (input: int list) =
   input
     |> S.of_list
     |> S.to_list
-    |> List.sort (fun a b -> count b - count a)
+    |> List.sort (match order with
+      | Asc -> fun a b -> count a - count b
+      | Desc -> fun a b -> count b - count a)
     |> List.take 3
     |> List.fold_left ( * ) 1
 ;;
 
 
+let pt01 = imp Desc ;;
+let pt02 = imp Asc ;;
+
+
 let () =
-  Printexc.record_backtrace true ;
   let input = read_lines "input.txt" |> List.map int_of_string in
-  input |> pt01 |> Printf.printf "Pt01: %i\n"
+  input |> pt01 |> Printf.printf "Pt01: %i\n" ;
+  input |> pt02 |> Printf.printf "Pt02: %i\n" ;
 ;;
