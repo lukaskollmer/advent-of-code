@@ -8,35 +8,35 @@ let read_lines filename =
 ;;
 
 
-
-type order = Asc | Desc ;;
-
-let imp order input =
-  let module S = Set.Make(Int) in
-  let count n =
-    let rec imp acc = function
-      | [] -> acc
-      | x::xs -> imp (acc + if x = n then 1 else 0) xs
-    in
-    imp 0 input
-  in
-  input
-    |> S.of_list
-    |> S.to_list
-    |> List.sort (match order with
-      | Asc -> fun a b -> count a - count b
-      | Desc -> fun a b -> count b - count a)
-    |> List.take 3
-    |> List.fold_left ( * ) 1
+let last n l =
+  List.drop (List.length l - n) l
 ;;
 
-
-let pt01 = imp Desc ;;
-let pt02 = imp Asc ;;
+let imp input =
+  let module H = Hashtbl.Make(Int) in
+  let module S = Set.Make(Int) in
+  let h = H.create (List.length input) in
+  input |> List.iter (fun n ->
+    let c = (match H.find_opt h n with Some n -> n | None -> 0) + 1 in
+    H.add h n c ;
+  ) ;
+  let count n =
+    H.find h n
+  in
+  let sorted_by_occ = input
+    |> S.of_list
+    |> S.to_list
+    |> List.sort (fun a b -> count b - count a)
+  in
+  let top3 = sorted_by_occ |> List.take 3 |> List.fold_left ( * ) 1 in
+  let btm3 = sorted_by_occ |> last 3 |> List.fold_left ( * ) 1 in
+  (top3, btm3)
+;;
 
 
 let () =
   let input = read_lines "input.txt" |> List.map int_of_string in
-  input |> pt01 |> Printf.printf "Pt01: %i\n" ;
-  input |> pt02 |> Printf.printf "Pt02: %i\n" ;
+  let (top, btm) = imp input in
+  top |> Printf.printf "Pt01: %i\n" ;
+  btm |> Printf.printf "Pt02: %i\n" ;
 ;;
