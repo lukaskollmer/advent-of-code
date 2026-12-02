@@ -7,19 +7,35 @@ let read_lines filename =
   imp []
 ;;
 
-let waypoints = ['r'; 'o'; 'y'; 'g'; 'b'; 'v'] ;;
+
+let num_waypoints = 6 ;;
 
 
-let distance cur nxt =
-  let cur' = List.find_index ((=) cur) waypoints |> Option.get in
-  let nxt' = List.find_index ((=) nxt) waypoints |> Option.get in
-  let dis = if nxt' > cur' then
-    nxt' - cur'
-  else
-    ((List.length waypoints) - cur') + nxt' + 0
+let distance =
+  let module H = Hashtbl.Make(struct
+    type t = char * char
+    let equal ((x1,y1): (char*char)) ((x2,y2): (char*char)) = x1 = x2 && y1 = y2
+    let hash ((x,y): (char*char)) = (int_of_char x) lxor (int_of_char y)
+  end) in
+  let waypoints = ['r'; 'o'; 'y'; 'g'; 'b'; 'v'] in
+  let distance =
+    let module H = Hashtbl.Make(Char) in
+    let h = H.create (List.length waypoints) in
+    waypoints |> List.iteri (fun idx wpt -> H.add h wpt idx) ;
+    fun wpt1 wpt2 ->
+      let idx1 = H.find h wpt1 in
+      let idx2 = H.find h wpt2 in
+      if idx2 > idx1 then
+        idx2 - idx1
+      else
+        ((H.length h) - idx1) + idx2 + 0
   in
-  (* Printf.printf "%c -> %c = %i\n" cur nxt dis ; *)
-  dis
+  let h = H.create (List.length waypoints) in
+  let s = List.to_seq waypoints in
+  Seq.product s s |> Seq.iter (fun (w1,w2) ->
+    H.add h (w1,w2) (distance w1 w2)
+  ) ;
+  fun wpt1 wpt2 -> H.find h (wpt1,wpt2)
 ;;
 
 
@@ -30,10 +46,10 @@ let pt01 input =
 ;;
 
 
-module H = Hashtbl.Make(Char) ;;
-
 let pt02 input =
-  let bank = H.create (List.length waypoints) in
+  let module H = Hashtbl.Make(Char) in
+  (* mapping of waypoints to # remaining occurrences *)
+  let bank = H.create num_waypoints in
   let inc wpt =
     match H.find_opt bank wpt with
       | None -> H.add bank wpt 1
@@ -55,15 +71,14 @@ let pt02 input =
         | Some (k', d') -> if dist > d' then Some (wpt, dist) else acc
     ) bank None |> Option.get
   in
-  let rec imp new_path cur dist =
-    if H.length bank = 0 then (new_path, dist) else (
-      let (nxt, _) = find_max cur in
+  let rec imp cur dist =
+    if H.length bank = 0 then dist else (
+      let (nxt, dist') = find_max cur in
       dec nxt ;
-      imp (new_path @ [nxt]) nxt dist
+      imp nxt (dist + dist')
     )
   in
-  let (new_path, dist) = imp [] 'r' 0 in
-  new_path |> List.to_seq |> String.of_seq |> pt01
+  imp 'r' 0
 ;;
 
 
