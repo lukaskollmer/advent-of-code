@@ -30,12 +30,45 @@ let pt01 input =
 ;;
 
 
+module H = Hashtbl.Make(Char) ;;
+
+let pt02 input =
+  let bank = H.create (List.length waypoints) in
+  let inc wpt =
+    match H.find_opt bank wpt with
+      | None -> H.add bank wpt 1
+      | Some n -> H.replace bank wpt (n+1)
+  in
+  let dec wpt =
+    match H.find_opt bank wpt with
+      | None -> ()
+      | Some 1 -> H.remove bank wpt
+      | Some n -> H.replace bank wpt (n-1)
+  in
+  input |> String.iter inc;
+  let find_max cur =
+    H.fold (fun wpt allowance acc ->
+      if allowance <= 0 then acc else
+      let dist = distance cur wpt in
+      match acc with
+        | None -> Some (wpt, dist)
+        | Some (k', d') -> if dist > d' then Some (wpt, dist) else acc
+    ) bank None |> Option.get
+  in
+  let rec imp new_path cur dist =
+    if H.length bank = 0 then (new_path, dist) else (
+      let (nxt, _) = find_max cur in
+      dec nxt ;
+      imp (new_path @ [nxt]) nxt dist
+    )
+  in
+  let (new_path, dist) = imp [] 'r' 0 in
+  new_path |> List.to_seq |> String.of_seq |> pt01
+;;
+
+
 let () =
   let input = read_lines "input.txt" |> List.hd in
-  input |> pt01 |> Printf.printf "Pt01: %i\n" ;
-
-  (* let inputs = ["obbvb"; "roygbv"; "vbgyor"; "vvvvvv"] in
-  inputs |> List.iter (fun input -> 
-    input |> pt01 |> Printf.printf "%i\n\n"
-  ) ; *)
+  input |> pt01 |> Printf.printf "Pt01: %i\n%!" ;
+  input |> pt02 |> Printf.printf "Pt02: %i\n%!" ;
 ;;
