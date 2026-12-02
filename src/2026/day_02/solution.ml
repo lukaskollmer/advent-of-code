@@ -15,28 +15,22 @@ let distance =
   let module H = Hashtbl.Make(struct
     type t = char * char
     let equal ((x1,y1): (char*char)) ((x2,y2): (char*char)) = x1 = x2 && y1 = y2
-    let hash ((x,y): (char*char)) = (int_of_char x) lxor (int_of_char y)
+    let hash ((x,y): (char*char)) = 1 lxor (int_of_char x) lxor 2 lxor (int_of_char y)
   end) in
   let waypoints = ['r'; 'o'; 'y'; 'g'; 'b'; 'v'] in
-  let distance =
-    let module H = Hashtbl.Make(Char) in
-    let h = H.create (List.length waypoints) in
-    waypoints |> List.iteri (fun idx wpt -> H.add h wpt idx) ;
-    fun wpt1 wpt2 ->
-      let idx1 = H.find h wpt1 in
-      let idx2 = H.find h wpt2 in
-      if idx2 > idx1 then
+  let h = H.create (List.length waypoints) in
+   waypoints |> List.iteri (fun idx1 wpt1 ->
+    waypoints |> List.iteri (fun idx2 wpt2 ->
+      let dist = if idx2 > idx1 then
         idx2 - idx1
       else
-        ((H.length h) - idx1) + idx2 + 0
-  in
-  let h = H.create (List.length waypoints) in
-  let s = List.to_seq waypoints in
-  Seq.product s s |> Seq.iter (fun (w1,w2) ->
-    H.add h (w1,w2) (distance w1 w2)
+        (num_waypoints - idx1) + idx2 in
+      H.add h (wpt1,wpt2) dist
+    )
   ) ;
   fun wpt1 wpt2 -> H.find h (wpt1,wpt2)
 ;;
+
 
 
 let pt01 input =
