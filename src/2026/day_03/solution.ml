@@ -11,30 +11,17 @@ let read_lines filename =
 type tile = Ground | Tree ;;
 
 
-let tile_of_char = function
-  | '.' -> Ground
-  | '#' -> Tree
-  | _ -> failwith "invalid input"
-;;
-
-
 let parse_input input =
   let w = input |> List.hd |> String.length in
   let h = input |> List.length in
-  (* Printf.printf "w: %i; h: %i\n" w h ; *)
   assert (w = h) ;
-  Array.init_matrix h w (fun x y -> tile_of_char (x |> List.nth input).[y])
-;;
-
-let dump_map map =
-  map |> Array.iter (fun row ->
-    row |> Array.iter (fun t ->
-      Printf.printf "%c" (match t with Ground -> '.' | Tree -> '#')
-    ) ;
-    Printf.printf "\n" ;
+  Array.init_matrix h w (fun x y ->
+    match (x |> List.nth input).[y] with
+    | '.' -> Ground
+    | '#' -> Tree
+    | _ -> failwith "invalid input"
   )
 ;;
-
 
 
 module Coord = struct
@@ -47,62 +34,7 @@ module Coord = struct
       | 0 -> Int.compare y1 y2
       | x -> x
   ;;
-  
-  (* let equal (a: t) (b: t) =
-    let (x1,y1) = a in
-    let (x2,y2) = b in
-    Int.(equal x1 y1 && equal x2 y2) *)
 end
-
-
-(* module Rect = struct
-  type t = Coord.t * Coord.t
-
-  (* let x (rect: t) =
-    let ((x, _), _) = rect in x
-  ;;
-  let y (rect: t) =
-    let ((_, y), _) = rect in y
-  ;;
-  let maxX (r: t) =
-    r |> snd |> fst
-  ;;
-  let maxY (r: t) =
-    r |> snd |> snd
-  ;; *)
-  let top_left (r: t) =
-    r |> fst
-  ;;
-  let top_right (r: t) =
-    (maxX r, y r)
-  ;;
-  let btm_left (r: t) =
-    (x r, maxY r)
-  ;;
-  let btm_right (r: t) =
-    (maxX r, maxY r)
-  ;;
-
-  let rot (r: t) n =
-    ((x r + n, y r), ())
-  ;;
-
-  let rotations (r: t) =
-    [
-      (x r + 1, )
-    ]
-  ;;
-
-  let to_string (r: t) =
-    let ((x, y), (w, h)) = r in
-    Printf.sprintf "(%i, %i), (%i, %i)" x y w h
-  ;;
-end *)
-
-(* module Rect = struct
-  module S = Set.Make(Int)
-  type t = S.t
-end *)
 
 
 module CoordSet = struct
@@ -143,8 +75,6 @@ let rotations (r: CoordSet.t) =
   assert ((max_x - min_x) = (max_y - min_y)) ;  (* same len in both dirs *)
   let type pos = TopLeft | TopMiddle | TopRight | LeftMiddle | RightMiddle | BottomLeft | BottomMiddle | BottomRight in
   let pos (x,y) =
-    (* if (x,y) = (min_x, min_y) then TopLeft
-    else if  *)
       match (
         Int.compare x min_x |> as_comparison_result,
         Int.compare x max_x |> as_comparison_result,
@@ -228,53 +158,22 @@ let all_squares (map: tile array array): CoordSet.t Seq.t =
 
 
 let imp all_squares f map =
-  (* dump_map map ; *)
-  let is_tree (x,y) = map.(x).(y) = Tree in
+  let is_tree (x,y) =
+    map.(x).(y) = Tree
+  in
   let check r =
     r |> CoordSet.for_all (is_tree)
-    (* is_tree (Rect.top_left r) && is_tree (Rect.top_right r) && is_tree (Rect.btm_left r) && is_tree (Rect.btm_right r) *)
   in
   let module CoordSetSet = Set.Make(CoordSet) in
   map |> all_squares |> Seq.flat_map f |> Seq.fold_left (fun seen r ->
-    (* acc + if check r then 1 else 0 *)
-    if check r then (
-      (* Printf.printf "# %s\n" (r |> CoordSet.to_seq |> coord_set_to_string) ; *)
-      CoordSetSet.add r seen
-    ) else seen
+    if check r then CoordSetSet.add r seen
+    else seen
   ) CoordSetSet.empty
   |> CoordSetSet.cardinal
 ;;
 
 
-(* module Coord = struct
-  type t = int * int
-  let compare (x1, y1) (x2, y2) =
-    match Int.compare x1 x2 with
-    | 0 -> Int.compare y1 y2
-    | c -> c
-end
-
-module CoordSet = Set.Make (Coord) *)
-
 let () =
-  (* let s = CoordSet.of_list [(0,0); (0,4); (4,0); (4,4)] in
-  s |> CoordSet.cardinal |> Printf.printf "#s: %i\n" ;
-  s |> CoordSet.to_seq |> coord_set_to_string |> Printf.printf "%s\n" ; *)
-  Seq.init 10 (fun i -> Printf.sprintf "input%i.txt" (i+1))
-  |> Seq.map read_lines
-  |> Seq.iter (fun input ->
-    let map = parse_input input in
-    map |> imp all_squares Seq.singleton |> Printf.printf "Pt01: %i\n%!" ;
-    (* map |> imp all_squares rotations |> Printf.printf "Pt02: %i\n%!" ; *)
-  ) ;
-  Seq.init 8 (fun i -> Printf.sprintf "inputB%i.txt" (i+1))
-  |> Seq.map read_lines
-  |> Seq.iter (fun input ->
-    let map = parse_input input in
-    (* map |> imp all_squares Seq.singleton |> Printf.printf "Pt01: %i\n%!" ; *)
-    map |> imp all_squares rotations |> Printf.printf "Pt02: %i\n%!" ;
-  ) ;
-  
   let input = read_lines "input.txt" in
   let map = parse_input input in
   map |> imp all_squares Seq.singleton |> Printf.printf "Pt01: %i\n%!" ;
