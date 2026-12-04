@@ -8,7 +8,8 @@ let read_lines filename =
 ;;
 
 
-let produces_ignoring_inst_wildcards barcode insts =
+(* determines if an instructions list could prodice a barcode, if all wildcard slots were allowed to match into arbitrary colors *)
+let produces_ignoring_wildcards barcode insts =
   let len = String.length barcode in
   let barcode = String.to_seq barcode in
   let insts = insts |> String.to_seq |> Seq.cycle |> Seq.take len in
@@ -26,22 +27,22 @@ let imp_fixed_len barcode n: bool =
   -> if |S| = 0: we can substitute any color into the slot
   -> if |S| = 1: that's the color
   -> if |S| > 1: not a match
-  TODO maybe also have early termination instead of building up all sets and only then checking at the end?
   *)
-  if not (produces_ignoring_inst_wildcards barcode unresolved_insts) then false
+  if not (produces_ignoring_wildcards barcode unresolved_insts) then false
   else
-    let wildcard_slot_indices = unresolved_insts |> String.to_seqi |> Seq.filter_map (fun (i, c) -> if c = '?' then Some i else None) in
-    let wildcard_slot_candidates = wildcard_slot_indices |> Seq.map (fun i ->
-      Seq.iterate (fun x -> x + n + 0) i
-        |> Seq.take_while (fun i -> i < bc_len)
-        |> Seq.fold_left (fun acc i -> match barcode.[i] with '?' -> acc | c -> CharSet.add c acc) CharSet.empty
-    ) in
-    wildcard_slot_candidates |> Seq.for_all (fun s ->
-      match CharSet.cardinal s with
-        | 0 -> true
-        | 1 -> true
-        | _ -> false
-    )
+    unresolved_insts |> String.to_seqi
+      (* obtain indices of all wildcard slots in the insts seq *)
+      |> Seq.filter_map (fun (i, c) -> if c = '?' then Some i else None)
+      (* map each wildcard slot to its set of possible colors *)
+      |> Seq.map (fun i ->
+        Seq.iterate ((+) n) i
+          (* for all valid indices info the barcode, of occurrences of this slot, collect the colors appearing at these positions in the barcode *)
+          |> Seq.drop 1
+          |> Seq.take_while (fun i -> i < bc_len)
+          |> Seq.fold_left (fun acc i -> match barcode.[i] with '?' -> acc | c -> CharSet.add c acc) CharSet.empty
+      )
+      (* determine if we observed at most a single color in the barcode, for occurrences of this wildcard slot *)
+      |> Seq.for_all (fun s -> CharSet.cardinal s <= 1)
 ;;
 
 
