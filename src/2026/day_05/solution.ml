@@ -8,7 +8,7 @@ let read_lines filename =
 ;;
 
 
-type button = Append of int | Multiply of int | Divide of int | Subst of int * int | Octal | Delete ;;
+type button = Append of int | Multiply of int | Divide of int | Subst of string * string | Octal | Delete ;;
 
 
 let parse_buttons input =
@@ -19,7 +19,7 @@ let parse_buttons input =
     else if String.starts_with ~prefix:"/" button then
       Divide  (button |> String.drop_first 1 |> int_of_string)
     else if String.includes ~affix:"->" button then
-      Subst (button |> String.take_first 1 |> int_of_string, button |> String.take_last 1 |> int_of_string)
+      Subst (button |> String.take_first 1, button |> String.take_last 1)
     else if button = "oct" then
       Octal
     else if button = "bksp" then
@@ -38,9 +38,9 @@ let eval1 acc = function
   | Divide n -> acc / n
   | Subst (a,b) ->
     if acc = 0 then
-      b
+      int_of_string b
     else
-      acc |> string_of_int |> String.replace_all ~sub:(string_of_int a) ~by:(string_of_int b) |> int_of_string
+      acc |> string_of_int |> String.replace_all ~sub:(a) ~by:(b) |> int_of_string
   | Octal -> acc |> Printf.sprintf "%o" |> int_of_string (* ??? *)
   | Delete -> acc / 10
 ;;
