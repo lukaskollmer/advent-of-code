@@ -8,7 +8,7 @@ let read_lines filename =
 ;;
 
 
-type button = Append of int | Multiply of int | Divide of int | Subst of string * string | Octal | Delete ;;
+type button = Append of int | Multiply of int | Divide of int | Subst of int * int | Octal | Delete ;;
 
 
 let parse_buttons input =
@@ -19,7 +19,7 @@ let parse_buttons input =
     else if String.starts_with ~prefix:"/" button then
       Divide  (button |> String.drop_first 1 |> int_of_string)
     else if String.includes ~affix:"->" button then
-      Subst (button |> String.take_first 1, button |> String.take_last 1)
+      Subst (button |> String.take_first 1 |> int_of_string, button |> String.take_last 1 |> int_of_string)
     else if button = "oct" then
       Octal
     else if button = "bksp" then
@@ -32,15 +32,30 @@ let parse_buttons input =
 ;;
 
 
+let replace_digits a b i =
+  (* walk input from right to left and build up new number w/ replacements in acc *)
+  let rec imp acc p = function
+    | 0 ->
+      (* we're at the end (ie have consumed all difits) *)
+      acc
+    | i ->
+      let q = i / 10 in (* remaining input w/ last digit dropped *)
+      let acc = if i - q * 10 = a then acc + p else acc in
+      imp acc (p * 10) q
+  in
+  if i = 0 then (if a = 0 then b else 0)
+  else
+    let d = (b - a) * imp 0 1 (abs i) in
+    if i < 0 then i - d else i + d
+;;
+
+
 let eval1 acc = function
   | Append d -> acc * 10 + d
   | Multiply n -> acc * n
   | Divide n -> acc / n
   | Subst (a,b) ->
-    if acc = 0 then
-      int_of_string b
-    else
-      acc |> string_of_int |> String.replace_all ~sub:(a) ~by:(b) |> int_of_string
+    if acc = 0 then b else replace_digits a b acc
   | Octal -> acc |> Printf.sprintf "%o" |> int_of_string (* ??? *)
   | Delete -> acc / 10
 ;;
@@ -53,6 +68,7 @@ let eval1 acc inst =
 let eval insts = insts |> List.fold_left eval1 0 ;;
 
 
+(* pick n from l, with repeated selections allowed *)
 let rec perms n l =
   if n = 0 then [[]]
   else
