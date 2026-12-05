@@ -8,7 +8,7 @@ let read_lines filename =
 ;;
 
 
-type button = Append of int | Multiply of int | Divide of int | Replace of int * int | Octal | Backspace ;;
+type button = Append of int | Multiply of int | Divide of int | Subst of int * int | Octal | Delete ;;
 
 
 let parse_buttons input =
@@ -19,11 +19,11 @@ let parse_buttons input =
     else if String.starts_with ~prefix:"/" button then
       Divide  (button |> String.drop_first 1 |> int_of_string)
     else if String.includes ~affix:"->" button then
-      Replace (button |> String.take_first 1 |> int_of_string, button |> String.take_last 1 |> int_of_string)
+      Subst (button |> String.take_first 1 |> int_of_string, button |> String.take_last 1 |> int_of_string)
     else if button = "oct" then
       Octal
     else if button = "bksp" then
-      Backspace
+      Delete
     else
       match int_of_string_opt button with
         | Some n -> Append n
@@ -32,21 +32,25 @@ let parse_buttons input =
 ;;
 
 
-let eval insts =
-  (* let rec imp acc = function
-    | Append d :: insts -> imp (acc * 10 + d) insts
-    | Multiply n :: insts
-  in *)
-  (* imp 0 insts *)
-  insts |> List.fold_left (fun acc -> function
-    | Append d -> acc * 10 + d
-    | Multiply n -> acc * n
-    | Divide n -> acc / n
-    | Replace (x,y) -> if acc = 0 then y else acc |> string_of_int |> String.replace_all ~sub:(string_of_int x) ~by:(string_of_int y) |> int_of_string
-    | Octal -> acc |> Printf.sprintf "%o" |> int_of_string (* ??? *)
-    | Backspace -> acc / 10
-  ) 0
+let eval1 acc = function
+  | Append d -> acc * 10 + d
+  | Multiply n -> acc * n
+  | Divide n -> acc / n
+  | Subst (a,b) ->
+    if acc = 0 then
+      b
+    else
+      acc |> string_of_int |> String.replace_all ~sub:(string_of_int a) ~by:(string_of_int b) |> int_of_string
+  | Octal -> acc |> Printf.sprintf "%o" |> int_of_string (* ??? *)
+  | Delete -> acc / 10
 ;;
+
+let eval1 acc inst =
+  let res = eval1 acc inst in
+  if res > 9999 then acc else res
+;;
+
+let eval insts = insts |> List.fold_left eval1 0 ;;
 
 
 let rec perms n l =
@@ -57,44 +61,40 @@ let rec perms n l =
 ;;
 
 
-
-let inst_to_string = function
-  | Append d -> Printf.sprintf "[%i]" d
-  | Multiply d -> Printf.sprintf "[*%i]" d
-  | Divide d -> Printf.sprintf "[/%i]" d
-  | Replace (x,y) -> Printf.sprintf "[%i->%i]" x y
-  | Octal -> "[oct]"
-  | Backspace -> "[bksp]"
-;;
-
-let insts_to_string insts =
-  insts |> List.map inst_to_string |> String.concat " "
-;;
-
-
 let pt01 buttons =
   let module IntSet = Set.Make(Int) in
   let reachable = Seq.init 4 (fun x -> x)
     |> Seq.flat_map (fun n -> perms n buttons |> List.to_seq)
     |> Seq.fold_left (fun seen insts ->
-      let res = eval insts in
-      if IntSet.mem res seen then seen else (
-        (* Printf.printf "%i: %s\n" res (insts_to_string insts) ; *)
-        IntSet.add (eval insts) seen
-      ) ;
+      IntSet.add (eval insts) seen
     ) IntSet.empty
   in
   IntSet.fold (+) reachable 0
 ;;
 
 
-let pt02 = pt01 ;;
+let pt02 buttons =
+  let module IntSet = Set.Make(Int) in
+  let seen = ref IntSet.empty in
+  let rec imp acc =
+    buttons |> List.iter (fun b ->
+      let acc = eval1 acc b in
+      match IntSet.mem acc !seen with
+        | true -> () (* we've already been here. no need to continue. *)
+        | false -> (
+          seen := IntSet.add acc !seen ;
+          imp acc
+        )
+    )
+  in
+  imp 0 ;
+  IntSet.fold (+) !seen 0
+;;
 
 
 let () =
-  let input = "[9] [*9] [/2] [1->9] [oct] [bksp]" in
   let input = "[0->9] [5] [1->9] [oct] [*7] [bksp] [7] [*9] [/3]" in
   let buttons = parse_buttons input in
   buttons |> pt01 |> Printf.printf "Pt01: %i\n%!" ;
-  (* input |> pt02 |> Printf.printf "Pt02: %i\n%!" ; *)
+  buttons |> pt02 |> Printf.printf "Pt02: %i\n%!" ;
 ;;
