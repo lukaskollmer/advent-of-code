@@ -95,12 +95,12 @@ let pt02 buttons =
   let rec imp acc =
     buttons |> List.iter (fun b ->
       let acc = eval1 acc b in
-      match IntSet.mem acc !seen with
-        | true -> () (* we've already been here. no need to continue. *)
-        | false -> (
-          seen := IntSet.add acc !seen ;
-          imp acc
-        )
+      if not (IntSet.mem acc !seen) then (
+        seen := IntSet.add acc !seen ;
+        imp acc
+      ) else
+        (* we've already been here. no need to continue. *)
+        ()
     )
   in
   imp 0 ;
