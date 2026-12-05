@@ -69,18 +69,19 @@ let eval insts = insts |> List.fold_left eval1 0 ;;
 
 
 (* pick n from l, with repeated selections allowed *)
-let rec perms n l =
-  if n = 0 then [[]]
+let rec perms l n =
+  if n = 0 then Seq.singleton []
   else
-    let rest = perms (n-1) l in
-    List.(concat_map (fun x -> map (fun p -> x::p) rest) l)
+    let rest = perms l (n-1) in
+    Seq.(concat_map (fun x -> map (fun p -> x::p) rest) l)
 ;;
 
 
 let pt01 buttons =
   let module IntSet = Set.Make(Int) in
+  let perms = perms (List.to_seq buttons) in
   let reachable = Seq.init 4 (fun x -> x)
-    |> Seq.flat_map (fun n -> perms n buttons |> List.to_seq)
+    |> Seq.flat_map perms
     |> Seq.fold_left (fun seen insts ->
       IntSet.add (eval insts) seen
     ) IntSet.empty
@@ -91,20 +92,19 @@ let pt01 buttons =
 
 let pt02 buttons =
   let module IntSet = Set.Make(Int) in
-  let seen = ref IntSet.empty in
-  let rec imp acc =
-    buttons |> List.iter (fun b ->
+  let rec imp acc seen =
+    buttons |> List.fold_left (fun seen b ->
       let acc = eval1 acc b in
-      if not (IntSet.mem acc !seen) then (
-        seen := IntSet.add acc !seen ;
-        imp acc
-      ) else
+      if not (IntSet.mem acc seen) then
+        (* we haven't been here yet and need to descend. *)
+        imp acc (IntSet.add acc seen)
+      else
         (* we've already been here. no need to continue. *)
-        ()
-    )
+        seen
+    ) seen
   in
-  imp 0 ;
-  IntSet.fold (+) !seen 0
+  let seen = imp 0 IntSet.empty in
+  IntSet.fold (+) seen 0
 ;;
 
 
