@@ -8,7 +8,7 @@ let read_lines filename =
 ;;
 
 type cond = Always | Less of int | Greater of int ;;
-type op = Add of int | Neg ;;
+type op = Add of int | SubFrom of int ;;
 
 let parse_input lines =
   lines
@@ -20,28 +20,27 @@ let parse_input lines =
         | "if"::"acc"::">"::num::[] -> Greater (int_of_string num)
         | _ -> failwith "uhhh"
       in
-      let ops = match tokens with
-        | "acc"::"+"::num::_ -> [Add (int_of_string num)]
-        | num::"-"::"acc"::_ -> [Neg; Add (int_of_string num)]
+      let op = match tokens with
+        | "acc"::"+"::num::_ -> Add (int_of_string num)
+        | num::"-"::"acc"::_ -> SubFrom (int_of_string num)
         | _ -> failwith "hmmm"
       in
-      cond, ops
+      cond, op
     )
 ;;
 
 
 let pt01 insts =
-  insts |> List.fold_left (fun acc (cond, ops) ->
+  insts |> List.fold_left (fun acc (cond, op) ->
     let run = match cond with
       | Always -> true
       | Less n -> acc < n
       | Greater n -> acc > n
     in
     if run then
-      ops |> List.fold_left (fun acc -> function
+      match op with
         | Add n -> acc + n
-        | Neg -> -acc
-      ) acc
+        | SubFrom n -> n -acc
     else
       acc
   ) 2026
